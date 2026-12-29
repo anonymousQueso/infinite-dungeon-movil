@@ -141,3 +141,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 
 /* Sala: el código en una línea y los dos botones debajo */
 .lobby .in{flex-wrap:wrap}.lobby .in input{flex:1 1 100%}.lobby .in .btn{flex:1 1 0;padding:6px 8px 8px!important;white-space:nowrap}
+
+/* Actualización: ventana pequeña y centrada, también en teléfonos */
+.win.aviso{height:auto!important;text-align:center;padding:20px 24px 22px!important}.win.aviso>h2{margin-bottom:10px}.win.aviso>.foot{justify-content:center;flex-wrap:wrap;margin-top:20px}

@@ -8,6 +8,8 @@
    ===================================================================== */
 const Movil = {
   VERSION: '1.0.0',
+  /** NUM lo pone compilar-apk-prueba.ps1 en cada compilación: el número mayor es la versión más nueva. NATIVA sube sólo si el juego necesita algo nuevo de la aplicación (Java o Swift): entonces hay que instalarla a mano. */
+  NUM: 202612291525, NATIVA: 2,
   /** Dirección pública de la carpeta «enlace» (https://...). Vacía: se copia un enlace que sólo entiende la aplicación. */
   ENLACE: '',
   g: null, cache: {}, copiaT: 0, sala: '', salaT: 0,
@@ -20,7 +22,12 @@ const Movil = {
     guardar(s) { try { if (this.android) this.android.guardar(s); else if (this.ios) this.ios.postMessage({ t: 'guardar', s }); } catch (e) { } },
     leer() { try { return this.android ? this.android.leer() : window.__copia || ''; } catch (e) { return ''; } },
     pegar(s) { if (this.android) this.android.portapapeles(s); else if (this.ios) this.ios.postMessage({ t: 'portapapeles', s }); else return navigator.clipboard.writeText(s); return Promise.resolve(); },
-    pedirSala() { try { return this.android ? this.android.sala() : ''; } catch (e) { return ''; } }
+    pedirSala() { try { return this.android ? this.android.sala() : ''; } catch (e) { return ''; } },
+    /* Actualizaciones. Las aplicaciones anteriores a la 2 no saben instalarlas. En un navegador, 0. */
+    get nativa() { try { return this.android ? this.android.nativa ? this.android.nativa() : 1 : this.ios ? window.__nativa || 1 : 0; } catch (e) { return 1; } },
+    instalar(o) { if (this.android) this.android.instalar(JSON.stringify(o)); else this.ios.postMessage({ t: 'instalar', archivos: o }); },
+    arrancado() { try { if (this.nativa < 2) return; if (this.android) this.android.arrancado(); else this.ios.postMessage({ t: 'arrancado' }); } catch (e) { } },
+    descargar() { try { if (this.android) this.android.descargar(); else this.ios.postMessage({ t: 'descargar' }); } catch (e) { } }
   },
 
   /* ----- Ajustes propios del móvil: se guardan junto a los demás ----- */
@@ -62,7 +69,7 @@ const Movil = {
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.soltar(); this.copiar(true); } });
     // iOS deja el audio «interrumpido» tras una llamada: el siguiente toque lo recupera.
     addEventListener('pointerdown', () => { const c = g.audio.ctx; if (c && c.state === 'interrupted') c.resume(); }, true);
-    this.pedirSala();
+    this.pedirSala(); Actualiza.iniciar();
   },
 
   /* ----- Invitaciones: un enlace lleva directamente a la sala ----- */
@@ -128,6 +135,100 @@ const Movil = {
 };
 
 /* ---------------------------------------------------------------------
+   Actualizaciones. Al abrir se baja el APK publicado (si no ha cambiado, el
+   teléfono reutiliza el que ya tiene) y se compara su número con el nuestro.
+   Los archivos nuevos del juego salen de ese mismo APK, también en iPhone.
+   La aplicación guarda la versión anterior y vuelve a ella si la nueva no arranca.
+   --------------------------------------------------------------------- */
+const Actualiza = {
+  URL: 'https://raw.githubusercontent.com/anonymousQueso/infinite-dungeon-movil/main/InfiniteDungeon-Android.apk',
+  K: 'id-actualiza', estado: '', zip: null, num: 0, ultima: 0, luego: 0, espera: 0, roto: false,
+
+  iniciar() {
+    if (Movil.nativo.nativa < 2) return;
+    setTimeout(() => { if (!this.roto && document.body.dataset.p !== undefined) Movil.nativo.arrancado(); }, 1500);
+    // Si se acaba de instalar una versión, se dice cómo ha ido.
+    try {
+      const n = +localStorage.getItem(this.K); localStorage.removeItem(this.K);
+      if (n) { const bien = Movil.NUM >= n; if (!bien) localStorage.setItem(this.K + '-mal', n); setTimeout(() => Movil.g.ui.toast(bien ? '<span class="gold">Juego actualizado</span>' : 'La actualización no ha funcionado: sigues con la versión anterior', 'star', 'aviso'), 900); }
+    } catch (e) { }
+    this.buscar(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - this.ultima > 6e5) this.buscar(); });
+  },
+  /** «mano»: lo ha pedido el jugador desde Ajustes, así que siempre recibe respuesta. */
+  async buscar(mano) {
+    const g = Movil.g, di = t => { if (mano) g.ui.toast(t, 'star'); }; if (this.estado === 'buscando' || this.estado === 'instalando') return;
+    this.estado = 'buscando'; this.ultima = Date.now(); let pide = 0; const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
+    try {
+      const r = await fetch(this.URL, { cache: 'no-cache', signal: c.signal }); if (!r.ok) throw Error('HTTP ' + r.status);
+      this.zip = this.abrir(new Uint8Array(await r.arrayBuffer())); const m = /NUM: (\d+), NATIVA: (\d+)/.exec(new TextDecoder().decode(this.sacar('movil.js'))); if (!m) throw Error('sin número'); this.num = +m[1]; pide = +m[2];
+    } catch (e) { this.estado = ''; this.zip = null; return di('No se ha podido comprobar. Mira tu conexión'); } finally { clearTimeout(t); }
+    this.estado = ''; if (this.num <= Movil.NUM) { this.zip = null; return di('Ya tienes la última versión'); }
+    if (!mano) { let mal = 0; try { mal = +localStorage.getItem(this.K + '-mal'); } catch (e) { } if (mal === this.num || Date.now() < this.luego) return; }
+    this.estado = pide > Movil.nativo.nativa ? 'mano' : 'hay'; if (mano && g.state === 'play') di('Hay una actualización: te la ofreceremos al volver al menú'); this.ofrecer();
+  },
+  /** La ventana sale en cuanto se está en el menú, nunca encima de una partida o de una sala. */
+  ofrecer() {
+    clearInterval(this.espera); const ver = () => { const g = Movil.g, u = g.ui; if (g.state === 'play' || g.net || g.co || u.fading || Movil.sala || !['menu', 'settings'].includes(u.screen)) return; clearInterval(this.espera); u.open('actualiza'); };
+    this.espera = setInterval(ver, 250); ver();
+  },
+  posponer() { this.estado = ''; this.luego = Date.now() + 144e5; Movil.g.ui.open('menu'); },
+  instalar() {
+    if (this.estado === 'instalando') return; this.estado = 'instalando'; Movil.g.ui.draw();
+    setTimeout(() => {
+      try {
+        const o = {}; for (const n of Object.keys(this.zip)) if (/\.(html|js|css|json|txt|png)$/.test(n)) o[n] = this.base64(this.sacar(n));
+        for (const n of ['index.html', 'movil.js', 'movil.css']) if (!o[n]) throw Error('falta ' + n);
+        Movil.copiar(true); localStorage.setItem(this.K, this.num); Movil.nativo.instalar(o); // la aplicación guarda los archivos y vuelve a abrir el juego
+      } catch (e) { console.warn('Actualización', e); this.fallo(); }
+    }, 80);
+  },
+  /** También la llama la aplicación si no puede guardar los archivos. */
+  fallo() { try { localStorage.removeItem(this.K); } catch (e) { } this.estado = 'error'; if (Movil.g.ui.screen === 'actualiza') Movil.g.ui.draw(); },
+
+  /* ----- Lo justo del formato ZIP: la lista de archivos de «assets/», descomprimir y comprobar la suma ----- */
+  abrir(b) {
+    const v = new DataView(b.buffer); let i = b.length - 22; while (i >= 0 && v.getUint32(i, true) !== 0x06054b50) i--; if (i < 0) throw Error('zip'); const L = Object.create(null); let p = v.getUint32(i + 16, true);
+    for (let n = v.getUint16(i + 10, true); n--;) {
+      if (v.getUint32(p, true) !== 0x02014b50) throw Error('zip'); const l = v.getUint16(p + 28, true), s = new TextDecoder().decode(b.subarray(p + 46, p + 46 + l));
+      if (/^assets\/[a-z0-9_-]+(\/[a-z0-9_-]+)*(\.[a-z0-9]+)+$/.test(s)) L[s.slice(7)] = { b, m: v.getUint16(p + 10, true), crc: v.getUint32(p + 16, true), c: v.getUint32(p + 20, true), t: v.getUint32(p + 24, true), en: v.getUint32(p + 42, true) };
+      p += 46 + l + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    return L;
+  },
+  sacar(n) {
+    const e = this.zip[n]; if (!e || e.t > 3e7) throw Error('zip ' + n); const v = new DataView(e.b.buffer), d = e.en + 30 + v.getUint16(e.en + 26, true) + v.getUint16(e.en + 28, true), z = e.b.subarray(d, d + e.c), r = e.m === 0 ? z : e.m === 8 ? this.inflar(z, e.t) : null;
+    if (!r || r.length !== e.t || this.crc(r) !== e.crc) throw Error('dañado ' + n); return r;
+  },
+  crc(b) { const T = this.T || (this.T = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 8; k--;) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n >>> 0; })); let c = -1; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0; },
+  base64(b) { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); },
+  /** DEFLATE (RFC 1951). Propio porque los teléfonos con un WebView antiguo no traen DecompressionStream. */
+  inflar(z, largo) {
+    const o = new Uint8Array(largo); let p = 0, q = 0, a = 0, k = 0;
+    const bits = n => { while (k < n) { if (p >= z.length) throw Error('deflate'); a |= z[p++] << k; k += 8; } const r = a & (1 << n) - 1; a >>>= n; k -= n; return r; };
+    const tabla = L => { const c = new Uint16Array(16), d = new Uint16Array(16), s = new Uint16Array(L.length); for (const l of L) c[l]++; c[0] = 0; for (let i = 1; i < 16; i++) d[i] = d[i - 1] + c[i - 1]; for (let i = 0; i < L.length; i++) if (L[i]) s[d[L[i]]++] = i; return { c, s }; };
+    const lee = ({ c, s }) => { let x = 0, f = 0, i = 0; for (let l = 1; l < 16; l++) { x |= bits(1); const n = c[l]; if (x - n < f) return s[i + x - f]; i += n; f = f + n << 1; x <<= 1; } throw Error('deflate'); };
+    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    for (let fin = 0; !fin;) {
+      fin = bits(1); const t = bits(2); let L, D;
+      if (t === 0) { a = k = 0; const n = z[p] | z[p + 1] << 8; p += 4; if (p + n > z.length || q + n > largo) throw Error('deflate'); o.set(z.subarray(p, p + n), q); p += n; q += n; continue; }
+      if (t === 1) { const l = new Uint8Array(288).fill(8); l.fill(9, 144, 256); l.fill(7, 256, 280); L = tabla(l); D = tabla(new Uint8Array(30).fill(5)); }
+      else if (t === 2) {
+        const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, cl = new Uint8Array(19), l = new Uint8Array(nl + nd); for (let i = 0; i < nc; i++) cl[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3); const C = tabla(cl);
+        for (let i = 0; i < nl + nd;) { const s = lee(C); if (s < 16) { l[i++] = s; continue; } const v = s === 16 ? l[i - 1] : 0, n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); if (i + n > nl + nd) throw Error('deflate'); l.fill(v, i, i + n); i += n; }
+        L = tabla(l.subarray(0, nl)); D = tabla(l.subarray(nl));
+      } else throw Error('deflate');
+      for (let s; (s = lee(L)) !== 256;) {
+        if (s < 256) { if (q >= largo) throw Error('deflate'); o[q++] = s; continue; } s -= 257; if (s > 28) throw Error('deflate');
+        const n = LB[s] + bits(LX[s]), y = lee(D), d = DB[y] + bits(y < 2 ? 0 : (y >> 1) - 1); if (!(d <= q) || q + n > largo) throw Error('deflate'); for (let i = 0; i < n; i++, q++) o[q] = o[q - d];
+      }
+    }
+    return o.subarray(0, q);
+  }
+};
+Movil.actualiza = Actualiza;
+addEventListener('error', () => { Actualiza.roto = true; });
+
+/* ---------------------------------------------------------------------
    Pantallas propias del móvil
    --------------------------------------------------------------------- */
 Object.assign(UIManager.prototype, {
@@ -141,10 +242,15 @@ Object.assign(UIManager.prototype, {
   },
   v_settings() {
     const s = this.g.meta.set, val = k => s[k] !== undefined ? s[k] : Movil.AJ[k], R = (k, n) => '<label for="s' + k + '">' + n + '</label><input id="s' + k + '" type="range" min="0" max="1" step="0.05" value="' + val(k) + '" data-set="' + k + '">', B = (k, n) => '<span id="l' + k + '">' + n + '</span><button class="sw' + (val(k) ? ' on' : '') + '" role="switch" aria-checked="' + !!val(k) + '" aria-labelledby="l' + k + '" data-a="set" data-v="' + k + '"><i></i></button>';
-    return this.win(this.head('Ajustes') + '<div class="body scroll ajustes"><section><h3>Sonido</h3><div class="set">' + R('master', 'Volumen general') + R('sfx', 'Efectos') + R('music', 'Música') + B('mute', 'Silenciar todo') + '</div></section><section><h3>Controles</h3><div class="set">' + R('tam', 'Tamaño de los botones') + R('opa', 'Opacidad de los botones') + B('flot', 'Palanca flotante') + B('vib', 'Vibración') + '</div></section><section><h3>Pantalla</h3><div class="set">' + B('shake', 'Temblor de cámara') + B('dmg', 'Números de daño') + B('fps', 'Mostrar FPS') + '</div></section><section><h3>Datos</h3><div class="set"><span>Privacidad</span><button class="btn" data-a="go" data-v="privacidad">Leer</button><span>Datos guardados</span><button class="btn dan" data-a="wipe">Borrar todo</button></div><p class="dim" style="margin-top:12px">Versión ' + Movil.VERSION + '</p></section></div>', 960, 640);
+    return this.win(this.head('Ajustes') + '<div class="body scroll ajustes"><section><h3>Sonido</h3><div class="set">' + R('master', 'Volumen general') + R('sfx', 'Efectos') + R('music', 'Música') + B('mute', 'Silenciar todo') + '</div></section><section><h3>Controles</h3><div class="set">' + R('tam', 'Tamaño de los botones') + R('opa', 'Opacidad de los botones') + B('flot', 'Palanca flotante') + B('vib', 'Vibración') + '</div></section><section><h3>Pantalla</h3><div class="set">' + B('shake', 'Temblor de cámara') + B('dmg', 'Números de daño') + B('fps', 'Mostrar FPS') + '</div></section><section><h3>Datos</h3><div class="set"><span>Privacidad</span><button class="btn" data-a="go" data-v="privacidad">Leer</button><span>Datos guardados</span><button class="btn dan" data-a="wipe">Borrar todo</button>' + (Movil.nativo.nativa > 1 ? '<span>Actualizaciones</span><button class="btn" data-a="act-busca">Buscar</button>' : '') + '</div><p class="dim" style="margin-top:12px">Versión ' + Movil.VERSION + (Movil.NUM > 1 ? ' · ' + Movil.NUM : '') + '</p></section></div>', 960, 640);
+  },
+  v_actualiza() {
+    const e = Actualiza.estado, A = (t, p, no, si, a) => this.win('<h2>' + t + '</h2><p>' + p + '</p><div class="foot">' + (no ? '<button class="btn" data-a="back">' + no + '</button>' : '') + (si ? '<button class="btn pri" data-a="' + a + '" data-af>' + si + '</button>' : '') + '</div>', 540, 200, 'aviso');
+    return e === 'instalando' ? A('Actualizando…', 'El juego se abrirá de nuevo en un momento.') : e === 'error' ? A('No se ha podido actualizar', 'Tu versión y tu progreso siguen igual.', 'Ahora no', 'Reintentar', 'act-si')
+      : e === 'mano' ? A('Tienes una actualización pendiente', 'Esta vez hay que descargar la aplicación e instalarla encima de la que tienes, sin borrarla. Conservas tu progreso.', 'Ahora no', 'Ir a la descarga', 'act-web') : A('Tienes una actualización pendiente', 'Tarda unos segundos y conservas tu progreso.', 'Ahora no', 'Actualizar', 'act-si');
   },
   v_privacidad() {
-    return this.win(this.head('Privacidad') + '<div class="body scroll"><p>INFINITE DUNGEON no tiene anuncios, no pide cuenta y no recoge estadísticas de uso.</p><h3 style="margin-top:16px">Tu progreso</h3><p class="dim">Se guarda sólo en este dispositivo y, si la tienes activada, en la copia de seguridad de tu teléfono. Puedes eliminarlo desde Ajustes, con Borrar todo.</p><h3 style="margin-top:16px">Multijugador</h3><p class="dim">Es opcional. Al usarlo, tu dispositivo contacta con el servicio público de PeerJS y con servidores STUN de Google y Cloudflare para encontrar a tus amigos. Tu dirección IP es visible para esos servicios y para los demás jugadores de la sala, que también ven el nombre que escribas. No guardamos esos datos.</p></div>', 760, 560);
+    return this.win(this.head('Privacidad') + '<div class="body scroll"><p>INFINITE DUNGEON no tiene anuncios, no pide cuenta y no recoge estadísticas de uso.</p><h3 style="margin-top:16px">Tu progreso</h3><p class="dim">Se guarda sólo en este dispositivo y, si la tienes activada, en la copia de seguridad de tu teléfono. Puedes eliminarlo desde Ajustes, con Borrar todo.</p><h3 style="margin-top:16px">Multijugador</h3><p class="dim">Es opcional. Al usarlo, tu dispositivo contacta con el servicio público de PeerJS y con servidores STUN de Google y Cloudflare para encontrar a tus amigos. Tu dirección IP es visible para esos servicios y para los demás jugadores de la sala, que también ven el nombre que escribas. No guardamos esos datos.</p><h3 style="margin-top:16px">Actualizaciones</h3><p class="dim">Al abrirse, la aplicación mira en GitHub si hay una versión nueva. GitHub ve tu dirección IP, como cualquier página que visites.</p></div>', 760, 560);
   },
   v_help() {
     const w = this.g.player && this.g.player.eq.slots.arma, F = (src, n, d) => '<div><img alt="" src="' + src + '"><div><span class="gold">' + n + '</span><br><span class="dim">' + d + '</span></div></div>';
@@ -167,6 +273,8 @@ Object.assign(UIManager.prototype, {
   // Privacidad se abre desde Ajustes, y su botón Volver regresa allí.
   envolver(U, 'act', function (f, a) {
     if (a[0] === 'back' && this.screen === 'privacidad') return this.open('settings');
+    if (a[0] === 'back' && this.screen === 'actualiza') return Actualiza.estado === 'instalando' ? undefined : Actualiza.posponer();
+    if (a[0] === 'act-si') return Actualiza.instalar(); if (a[0] === 'act-web') return Movil.nativo.descargar(); if (a[0] === 'act-busca') { this.toast('Buscando…', 'star'); return void Actualiza.buscar(true); }
     if (a[0] === 'set' && a[1] in Movil.AJ) { const s = this.g.meta.set; s[a[1]] = !Movil.aj(a[1]); SaveSystem.meta(this.g.meta); Movil.aplicar(); if (a[1] === 'vib' && s.vib) Movil.nativo.vibrar(40, 160); return this.draw(); }
     return f.apply(this, a);
   });
