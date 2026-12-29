@@ -9,7 +9,7 @@
 const Movil = {
   VERSION: '1.0.0',
   /** NUM lo pone compilar-apk-prueba.ps1 en cada compilación: el número mayor es la versión más nueva. NATIVA sube sólo si el juego necesita algo nuevo de la aplicación (Java o Swift): entonces hay que instalarla a mano. */
-  NUM: 202612291525, NATIVA: 2,
+  NUM: 202612291545, NATIVA: 2,
   /** Dirección pública de la carpeta «enlace» (https://...). Vacía: se copia un enlace que sólo entiende la aplicación. */
   ENLACE: '',
   g: null, cache: {}, copiaT: 0, sala: '', salaT: 0,
@@ -266,6 +266,16 @@ Object.assign(UIManager.prototype, {
   const U = UIManager.prototype, envolver = (o, k, fn) => { const f = o[k]; o[k] = function (...a) { return fn.call(this, f, a); }; };
   for (const k of Object.getOwnPropertyNames(U)) if (k.startsWith('v_')) envolver(U, k, function (f, a) { return Movil.texto(f.apply(this, a)); });
   envolver(U, 'itemHTML', function (f, a) { return f.apply(this, a).map(h => Movil.texto(h)); });
+  /* Toques fantasma. El botón de interactuar abre la ventana al apoyar el dedo, y al levantarlo el teléfono da por tocado lo que haya aparecido debajo: elegía solo.
+     Un toque vale si el dedo se apoyó con la ventana ya abierta. Si se abre en plena partida, además hay que dejar de tocar un instante: así tampoco elige quien está aporreando el botón de ataque. */
+  const dedos = new Set(); let calma = 0;
+  addEventListener('pointerdown', e => { const t = performance.now(), pronto = calma && t - calma < 350; if (calma) calma = pronto ? t : 0; if (!pronto) dedos.add(e.pointerId); }, true);
+  addEventListener('click', e => {
+    // Teclado y mando pulsan sin puntero ni posición. «detail» no sirve para saberlo: Android también lo deja a 0 en los toques fantasma.
+    if (!e.target.closest || !e.target.closest('#screen') || !e.pointerType && !e.detail && !e.clientX && !e.clientY) return;
+    const id = e.pointerId > 0 ? e.pointerId : 0, vale = id && dedos.has(id) || !id && dedos.size > 0; if (id) dedos.delete(id); else dedos.clear(); if (!vale) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  envolver(U, 'open', function (f, a) { if (this.screen !== a[0]) { dedos.clear(); calma = this.screen || this.g.state !== 'play' ? 0 : performance.now(); } return f.apply(this, a); });
   envolver(U, 'open', function (f, a) { if (!Movil.g) Movil.iniciar(this.g); const r = f.apply(this, a); document.body.dataset.p = this.screen || ''; return r; });
   envolver(U, 'close', function (f, a) { const r = f.apply(this, a); document.body.dataset.p = this.screen || ''; return r; });
   envolver(U, 'detail', function (f, a) { const r = f.apply(this, a), d = $('#det'); if (d) d.innerHTML = Movil.texto(d.innerHTML); return r; });
