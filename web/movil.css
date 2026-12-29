@@ -1,0 +1,132 @@
+/* INFINITE DUNGEON · CAPA MÓVIL. Se carga después de los estilos del juego. */
+:root{--k:1;--op:.8;--sl:max(env(safe-area-inset-left),var(--ni,0px),10px);--sr:max(env(safe-area-inset-right),var(--nd,0px),10px);--st:max(env(safe-area-inset-top),var(--na,0px),8px);--sb:max(env(safe-area-inset-bottom),var(--nb,0px),8px)}
+html,body{-webkit-touch-callout:none;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+#game{cursor:default}
+button{touch-action:manipulation}
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 16px 8px!important}
+.det .acts .btn{padding:4px 12px 6px!important}
+.btn .coin{margin:0 2px 0 6px}
+
+/* ---------- Controles de combate ----------
+   Cada botón se coloca por su centro: --x desde la derecha y --y desde abajo. */
+#skills{display:none!important}
+#touch{opacity:var(--op)}
+.tb{--d:56px;width:calc(var(--d)*var(--k))!important;height:calc(var(--d)*var(--k))!important;left:auto!important;top:auto!important;right:calc(var(--sr) + (var(--x) - var(--d)/2)*var(--k))!important;bottom:calc(var(--sb) + (var(--y) - var(--d)/2)*var(--k))!important;border:3px solid #6d5a90;background:rgba(18,12,28,.82);box-shadow:0 0 0 2px var(--void),inset 0 calc(-4px*var(--k)) 0 rgba(0,0,0,.35);line-height:1;overflow:visible;padding:0;color:var(--bone)}
+.tb img{position:absolute;left:50%;top:50%;width:62%;height:62%;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
+.tb:active{background:rgba(232,184,74,.45);filter:brightness(1.2)}
+.tb .cd{--p:0%;position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(5,3,9,.82) var(--p),transparent 0);pointer-events:none}
+.tb u{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:calc(24px*var(--k));text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000;pointer-events:none}
+.tb s{position:absolute;right:-4px;bottom:-4px;min-width:20px;padding:1px 4px 2px;text-align:center;text-decoration:none;line-height:16px;font-size:16px;background:var(--void);border:2px solid #4a3d66;color:#9fc4ff;pointer-events:none}
+.tb.listo{border-color:var(--gold)}
+.tb.off img{filter:grayscale(1) brightness(.55)}.tb.off s{color:#ff8a94}
+#tatk{--d:96px;--x:58px;--y:58px;border-color:#df4450!important;background:rgba(75,22,32,.8)}#tatk img{width:56%;height:56%}
+#tatk .pt{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--gold);opacity:0;pointer-events:none}
+#tdod{--d:62px;--x:150px;--y:42px}#tdod s{display:none}
+#tq{--x:149px;--y:112px}#tr{--x:103px;--y:156px}#tf{--x:38px;--y:154px}#tv{--x:166px;--y:176px}
+#tp1,#tp2,#tp3{--d:46px}#tp1{--x:212px;--y:36px}#tp2{--x:211px;--y:92px}#tp3{--x:266px;--y:36px}
+#tp1 s,#tp2 s,#tp3 s{color:#fff}#tp1.listo{border-color:#df4450}#tp2.listo{border-color:var(--blue)}#tp3.listo{border-color:var(--violet)}
+#tuse{--d:58px;--x:228px;--y:150px;display:none;border-color:#ffe28a!important;background:#8a5d16;color:#fff2cc;animation:late 1s steps(4) infinite}#tuse.ver{display:block}#tuse svg{position:absolute;inset:18%;width:64%;height:64%}
+@keyframes late{50%{box-shadow:0 0 0 2px var(--void),0 0 0 6px rgba(255,226,138,.45)}}
+#stick{width:46vw;height:78vh}
+#sbase{width:calc(128px*var(--k));height:calc(128px*var(--k));left:calc(var(--sl) + 18px*var(--k));bottom:calc(var(--sb) + 14px*var(--k));opacity:.75}#sbase.on{opacity:1;border-color:rgba(232,184,74,.55)}
+#sknob{width:calc(56px*var(--k));height:calc(56px*var(--k));left:50%;top:50%;margin:calc(-28px*var(--k));box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+
+/* Accesos de arriba */
+#tinv,#tpau,#tsp{--d:46px;--k:1;border-radius:0;bottom:auto!important;top:var(--st)!important;right:calc(var(--sr) + var(--x))!important}
+#tpau{--x:152px}#tinv{--x:206px}#tsp{--x:260px;display:none;border-color:var(--gold)}#tsp.ver{display:block}#tsp s{color:var(--gold)}
+.pz{position:absolute;left:13px;top:12px;width:14px;height:16px;border:solid var(--bone);border-width:0 5px}
+
+/* ---------- Información de la partida ---------- */
+#who{left:var(--sl)!important;top:var(--st)!important;transform:none!important;gap:8px}
+#face{width:54px;height:54px;pointer-events:auto}#face img{width:70px;left:-8px;top:-3px}
+.bar{height:18px;margin-bottom:4px}.bar span{line-height:14px}
+#bhp,#bmp{width:min(200px,24vw)}#bres{width:min(160px,20vw)}#bxp{width:min(140px,18vw);height:7px}
+#purse{margin-top:2px}#hsp{display:none}
+#buffs{flex-wrap:wrap;max-width:32vw;margin-top:5px;gap:4px}#rels{flex-wrap:wrap;max-width:200px;margin-top:5px}
+/* Objetivo y avisos a la izquierda del minimapa, bajo los accesos: así nunca tapan los botones. */
+#right{right:var(--sr)!important;top:var(--st)!important;transform:none!important;display:grid;grid-template-columns:auto auto;grid-template-rows:50px auto auto 1fr;gap:2px 10px;justify-items:end}#right #mini{grid-column:2;grid-row:1/5;align-self:start}#goal{grid-column:1;grid-row:2}#threat{grid-column:1;grid-row:3}#muts{grid-column:1;grid-row:4}
+#mini{width:140px;height:105px;pointer-events:auto;box-sizing:content-box}
+#goal{max-width:210px;line-height:18px}#threat{min-height:0;line-height:18px}
+#bossbar{top:var(--st)!important;width:min(26vw,420px)!important;left:48%}#bossbar .bar{margin-top:3px}
+#banner{top:26%;font-size:32px;line-height:36px}
+#prompt,.touch #prompt{bottom:calc(var(--sb) + 4px);left:42%;padding:10px 16px 12px;pointer-events:auto;max-width:36vw;overflow:hidden;text-overflow:ellipsis;z-index:7}
+#hud.on{z-index:7}
+#fps{left:46%;bottom:auto;top:calc(var(--st) + 50px)}
+#toasts{right:auto;left:46%;bottom:auto;top:calc(var(--st) + 58px);transform:translateX(-50%);align-items:center;max-width:min(380px,44vw)}
+.toast{padding:5px 12px 7px}@keyframes tin{from{transform:translateY(-24px);opacity:0}}
+body[data-p="menu"] #toasts,#screen.on~#toasts{top:var(--st)}
+
+/* ---------- Ventanas: ocupan toda la pantalla ---------- */
+#screen.on{padding:var(--st) var(--sr) var(--sb) var(--sl)!important}
+body[data-p="menu"] #screen.on{padding:0!important}
+.win>header{flex-wrap:nowrap!important}.win>header>div{flex-wrap:nowrap!important}
+.win>header .btn{min-width:88px}
+.scroll,.body.cols{-webkit-overflow-scrolling:touch;scroll-behavior:auto}
+.tabs button{min-height:40px}
+.row{min-height:48px}
+.sw{width:64px;height:34px;background:var(--ink);border:2px solid var(--line2);position:relative;justify-self:end}.sw i{position:absolute;left:3px;top:3px;width:24px;height:24px;background:#7a6a98}.sw.on{background:#6a4710;border-color:var(--gold)}.sw.on i{left:33px;background:var(--gold)}
+.sw:before{content:"";position:absolute;inset:-6px}
+.ajustes{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;align-content:start}.ajustes .set{grid-template-columns:1fr minmax(110px,45%)!important;gap:8px 14px}.ajustes .btn{justify-self:end}
+.ajustes input[type=range]{height:34px}
+input[type=range]{-webkit-appearance:none;appearance:none;background:linear-gradient(var(--line2),var(--line2)) center/100% 6px no-repeat}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:28px;background:var(--gold);border:2px solid var(--void);box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+.mods.dos{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px 20px}.mods>div{align-items:flex-start}
+
+/* ---------- Menú principal ---------- */
+@media (min-width:560px){body[data-p="menu"] #game{transform:scale(1.2);transform-origin:100% 100%}} /* aparta el pasillo de los botones */
+#mmenu{width:100%;height:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:var(--st) max(var(--sr),20px) var(--sb) max(var(--sl),28px)}
+#mmenu .izq{display:flex;flex-direction:column;gap:12px;width:min(340px,42%)}
+#mmenu .logo{width:100%;max-height:38vh;object-fit:contain;object-position:0 50%}
+#mmenu .seguir{display:flex;align-items:center;gap:12px;padding:6px 14px 8px;background:#6a4710;border:2px solid var(--gold);box-shadow:0 0 0 2px var(--void),inset 0 -4px 0 rgba(0,0,0,.3);color:#fff2cc}
+#mmenu .seguir img{width:48px;flex:none}#mmenu .seguir b{display:block;font-weight:400;font-size:24px;line-height:28px}#mmenu .seguir small{font-size:16px;line-height:18px;color:#e8cf95}
+#mmenu .fila{display:flex;gap:10px}#mmenu .fila .btn{flex:1}
+#mmenu .rec{color:var(--dim);text-shadow:0 2px 0 #000}
+#mmenu .der{display:grid;grid-template-columns:repeat(2,122px);gap:8px;max-height:100%;overflow:auto;touch-action:pan-y;padding:4px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:min(78px,20vh);min-height:64px;background:rgba(23,17,34,.86);border:2px solid var(--line2);box-shadow:0 0 0 2px var(--void);text-align:center;letter-spacing:-.4px}
+.tile img{width:36px;height:36px;object-fit:contain}.tile:active,#mmenu .seguir:active{border-color:#fff;transform:translateY(2px)}
+.tile em{position:absolute;right:-4px;top:-4px;min-width:22px;padding:0 5px 2px;background:var(--gold);color:#24180a;font-style:normal}
+
+/* ---------- Teléfono en horizontal: columnas con desplazamiento propio ---------- */
+@media (max-height:520px) and (min-width:560px){
+  .win{height:100%!important;max-height:100%;padding:8px 14px 10px}
+  .win>header{margin-bottom:8px;min-height:40px}.win>header .btn{min-height:40px}
+  .foot{min-height:44px;margin-top:8px}
+  .body.cols{display:grid!important;overflow:hidden!important;gap:12px!important;padding-right:0;grid-template-rows:minmax(0,1fr)!important}
+  .body.cols>*{margin-bottom:0!important;grid-column:auto!important;grid-row:auto!important}.body.cols .col{display:flex}
+  .body.cols .scroll{overflow:hidden auto;padding-right:6px}
+  .body.chars{grid-template-columns:minmax(196px,1fr) minmax(0,1.15fr) minmax(0,1.25fr)!important}.cls{gap:6px;grid-template-columns:1fr 1fr}.cls button{padding:2px 0 5px}.cls button img{width:52px}
+  .who{gap:10px;margin-bottom:8px}.who img{width:64px}.diff button{min-height:44px}
+  .win:has(>.chars){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) auto;gap:0 14px}.win:has(>.chars)>header,.win:has(>.chars)>.body{grid-column:1/-1}.win:has(>.chars)>.foot .msg{display:none}
+  .body.two{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important}
+  /* inventario: equipo · mochila · ficha */
+  .body.cols.inv{grid-template-columns:232px minmax(0,1fr) minmax(210px,240px)!important}.body.cols.shop{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(220px,258px)!important}
+  .body.inv>*,.body.shop>*{grid-column:auto!important;grid-row:auto!important}
+  .inv>.col:first-child{overflow:hidden auto;touch-action:pan-y}.inv>.col:first-child .scroll{overflow:visible;flex:none}.inv>.col:first-child>h3{margin-top:10px}
+  .paper{grid-template-columns:54px 92px 54px!important;gap:0 9px!important;justify-content:start!important;padding:4px 0 0 2px}.paper .doll{width:92px!important;height:125px!important}.slot.big{width:54px!important;height:54px!important}.slot.big img{width:46px!important;height:46px!important}.paper .c{gap:6px}.paper .m p{margin-top:8px}
+  .slot{width:52px;height:52px}.slot img{width:44px;height:44px}.slot.sm{width:44px;height:44px}.slot.sm img{width:36px;height:36px}.slot .lk{width:18px;height:18px}.grid{grid-template-columns:repeat(auto-fill,52px);gap:7px;justify-content:start}
+  .tabs{margin-bottom:6px;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}.tabs button{padding:2px 8px 6px;flex:none}.inv .tabs{gap:0}.inv .tabs button{padding:2px 4px 6px;letter-spacing:-1px}
+  .cap{margin:6px 0 0}.cap+p{display:none}.bagf{margin-top:6px;gap:6px;flex-wrap:nowrap;overflow:auto hidden;touch-action:pan-x;min-height:0;scrollbar-width:none}.bagf .btn{flex:none;padding:2px 10px 4px!important;min-height:38px}
+  .body .det,.body .det.none{display:flex!important;position:relative;height:auto!important;align-self:stretch!important;box-shadow:none}.det .dsc{padding:8px 10px;gap:8px}.det .hd{padding:6px 10px;gap:10px}.det .hd .ic{width:40px;height:40px}.det .acts{padding:6px 8px 8px;gap:6px}.det .acts .btn{min-height:38px;padding:2px 8px 4px!important}
+  /* árbol: las cuatro habilidades se recorren de lado */
+  .body.cols.tree{grid-template-columns:repeat(4,minmax(232px,1fr))!important;overflow:auto hidden!important;touch-action:pan-x pan-y}.tree>section.col{display:flex!important}.th{min-height:0;padding:6px 8px}.th img{width:36px;height:36px}
+  .win.fit{height:100%}.perks{gap:10px}.win.mid>h2{font-size:24px;line-height:26px;margin-bottom:2px}.win.mid>p{margin-bottom:6px}
+  .vstack{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.two .vstack{grid-template-columns:1fr 1fr}.vstack .btn{padding:4px 6px 6px!important;white-space:normal}
+  .end h1{font-size:32px;line-height:34px}.end .kv{margin:10px auto}
+  .man.body.cols{grid-template-columns:170px minmax(0,1fr)!important}.man .idx button{min-height:36px}
+  .ev{grid-template-columns:84px 1fr;gap:14px;margin-bottom:10px}.ev img{width:84px}.opts{gap:8px}.opts button{padding:6px 12px 8px}
+}
+@media (max-width:700px) and (min-width:560px){.perks{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:auto}#mmenu .der{grid-template-columns:repeat(2,96px)}}
+/* Tableta y pantalla vertical */
+@media (min-height:521px){.tile{height:96px}#mmenu .der{grid-template-columns:repeat(2,136px)}#mini{width:192px;height:144px}#tpau{--x:206px}#tinv{--x:260px}#tsp{--x:314px}#bhp,#bmp{width:240px}}
+@media (max-width:559px){#mmenu{flex-direction:column;justify-content:center}#mmenu .izq{width:100%;max-width:420px}#mmenu .der{grid-template-columns:repeat(4,1fr);width:100%}.ajustes{grid-template-columns:1fr}#mini{width:110px;height:82px}#tpau{--x:122px}#tinv{--x:176px}#tsp{--x:230px}#prompt,.touch #prompt{bottom:calc(240px*var(--k));left:50%;max-width:90vw}#tuse{--x:220px}}
+/* Teléfono estrecho (16:9): menos sitio entre la vida y los accesos */
+@media (max-height:520px) and (min-width:560px) and (max-width:800px){
+  #bossbar{left:47%;width:23vw!important}
+  #hud:has(#bossbar.on) #goal{display:none}
+  .body.cols.inv{grid-template-columns:226px minmax(0,1fr) 196px!important}
+  .bagf .btn{padding:2px 6px 4px!important;letter-spacing:-.6px}
+}
+#mmenu .rec span{white-space:nowrap}
+
+/* Sala: el código en una línea y los dos botones debajo */
+.lobby .in{flex-wrap:wrap}.lobby .in input{flex:1 1 100%}.lobby .in .btn{flex:1 1 0;padding:6px 8px 8px!important;white-space:nowrap}
