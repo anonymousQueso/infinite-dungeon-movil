@@ -9,7 +9,11 @@ permissions:
 jobs:
   compilar:
     if: github.event_name == 'push'
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +27,7 @@ jobs:
           git checkout f27e9d936d183fc5f03ac7be4d06eda6d5cf0fe2 -- ios web
           cp nuevos/movil.js nuevos/movil.css web/
           cp nuevos/JuegoViewController.swift ios/InfiniteDungeon/
-          echo "1d08bd69f2078788369663a258948eb00f85310343f123d56224e45bf2c9fad7  web/movil.js" > sumas.txt
+          echo "7f9c61b882219b677bbf142ca5db6b555ea99df5ce502a1b8e6d5c65d0e9134b  web/movil.js" > sumas.txt
           echo "2b01352d72b654de7d5e01e975c27b0c3c3dad0fc8838bf2102c412da054dbf1  web/movil.css" >> sumas.txt
           echo "40a1ca7b9d20d4d8133d242f92b33ccd9bb74219d3c37658e0f5d278a525cce5  web/index.html" >> sumas.txt
           echo "cdb1c06d64a1cb61b02128eabd565f13e15863a48f061c5af8f10cb0748acffb  ios/InfiniteDungeon/JuegoViewController.swift" >> sumas.txt
@@ -50,7 +54,7 @@ jobs:
           # La copia del simulador se hace pasar por una version antigua y acepta la actualizacion sola.
           sed -i '' -E 's/NUM: [0-9]+, NATIVA/NUM: 1, NATIVA/' web/movil.js
           echo "setTimeout(()=>{if(Movil.g.ui.screen==='actualiza')Movil.g.ui.act('act-si')},25000);" >> web/movil.js
-          xcodebuild -project ios/InfiniteDungeon.xcodeproj -target InfiniteDungeon -configuration Debug -sdk iphonesimulator -arch arm64 SYMROOT="$RUNNER_TEMP/sim" CODE_SIGN_IDENTITY=- build 2>&1 | tee sale/simulador.log | grep -E 'error|BUILD' || true
+          xcodebuild -project ios/InfiniteDungeon.xcodeproj -target InfiniteDungeon -configuration Debug -sdk iphonesimulator -arch $(uname -m) SYMROOT="$RUNNER_TEMP/sim" CODE_SIGN_IDENTITY=- build 2>&1 | tee sale/simulador.log | grep -E 'error|BUILD' || true
           APP=com.infinitedungeon.roguelike
           ID=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$ID"
