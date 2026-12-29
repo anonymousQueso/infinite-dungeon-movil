@@ -1,0 +1,91 @@
+# Temporal: compila la version de iPhone (sin firmar) y despues deja en el repositorio solo las dos aplicaciones.
+name: Compilar iPhone
+on:
+  push:
+    paths: ['.github/workflows/compilar-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compilar:
+    if: github.event_name == 'push'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Recuperar el codigo del historial y poner los dos archivos nuevos
+        run: |
+          mkdir -p nuevos
+          cp web/movil.js web/movil.css nuevos/
+          git checkout f27e9d936d183fc5f03ac7be4d06eda6d5cf0fe2 -- ios web
+          cp nuevos/movil.js nuevos/movil.css web/
+          echo "b98b28ffc271fedd8e463380ebd90254992ae154be9982986e2d66da3022abe5  web/movil.js" > sumas.txt
+          echo "7b4df094f76046fd378262cff212997e5d9ba6a2bfd08190c3a957bc6c5f19c7  web/movil.css" >> sumas.txt
+          echo "40a1ca7b9d20d4d8133d242f92b33ccd9bb74219d3c37658e0f5d278a525cce5  web/index.html" >> sumas.txt
+          shasum -a 256 -c sumas.txt
+      - name: Compilar para iPhone
+        run: |
+          set -o pipefail
+          mkdir -p sale
+          xcodebuild -version | tee sale/version.txt
+          cd ios
+          xcodebuild -project InfiniteDungeon.xcodeproj -target InfiniteDungeon -configuration Release -sdk iphoneos SYMROOT="$RUNNER_TEMP/movil" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../sale/iphone.log | grep -E 'error|warning:|BUILD' || true
+          APP="$RUNNER_TEMP/movil/Release-iphoneos/InfiniteDungeon.app"
+          test -f "$APP/InfiniteDungeon"
+          test -f "$APP/web/index.html"
+          for f in index.html movil.js movil.css; do cmp "$APP/web/$f" "../web/$f"; done
+          plutil -p "$APP/Info.plist" | tee ../sale/info.txt
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/sale/InfiniteDungeon-iOS.ipa" Payload
+          ls -l "$GITHUB_WORKSPACE/sale"
+      - name: Probar en el simulador
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -project InfiniteDungeon.xcodeproj -target InfiniteDungeon -configuration Debug -sdk iphonesimulator -arch arm64 SYMROOT="$RUNNER_TEMP/sim" CODE_SIGN_IDENTITY=- build 2>&1 | tee ../sale/simulador.log | grep -E 'error|BUILD' || true
+          cd ..
+          ID=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Debug-iphonesimulator/InfiniteDungeon.app"
+          xcrun simctl launch "$ID" com.infinitedungeon.roguelike
+          sleep 25
+          xcrun simctl io "$ID" screenshot sale/1-abierto.png
+          xcrun simctl openurl "$ID" "infinitedungeon://sala/prueba-123"
+          sleep 12
+          xcrun simctl io "$ID" screenshot sale/2-enlace.png
+          xcrun simctl spawn "$ID" launchctl list | grep infinitedungeon | tee sale/viva.txt
+      - name: Guardar el resultado en la rama prueba
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan prueba
+          git rm -rfq --cached .
+          git add -f sale
+          git commit -qm "Resultado de la compilacion"
+          git push -f origin prueba
+  limpiar:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dejar solo las dos aplicaciones
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin prueba
+          git show FETCH_HEAD:sale/InfiniteDungeon-iOS.ipa > "$RUNNER_TEMP/i.ipa"
+          test -s InfiniteDungeon-Android.apk
+          test -s "$RUNNER_TEMP/i.ipa"
+          git rm -rq web
+          cp "$RUNNER_TEMP/i.ipa" InfiniteDungeon-iOS.ipa
+          sha256sum InfiniteDungeon-*
+          git add InfiniteDungeon-iOS.ipa
+          git commit -qm "Aplicacion de iPhone con los avisos pequenos"
+          git push origin HEAD:main
