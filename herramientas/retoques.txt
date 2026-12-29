@@ -1,0 +1,148 @@
+Retoques que actualizar-juego.ps1 aplica a la COPIA móvil del juego para que exista el Alquimista.
+Cada uno busca un texto que debe aparecer una sola vez; si el juego cambia y no lo encuentra, el script avisa y no escribe nada.
+{{alquimista.js}} se sustituye por ese archivo.
+
+#### El personaje entra después de las mejoras y antes de los jefes
+<<<<
+const FINAL_EVERY = 12;
+====
+{{alquimista.js}}
+const FINAL_EVERY = 12;
+>>>>
+
+#### Nombres de sus frascos legendarios y míticos
+<<<<
+estoque: ['Beso Escarlata', 'Vena Real']
+====
+estoque: ['Beso Escarlata', 'Vena Real'], frasco: ['Última Dosis', 'Sol Embotellado']
+>>>>
+
+#### Uno de cada tres frascos envenena: aspecto
+<<<<
+'ice', 'venom'][el] : this.cls === 'nigromante'
+====
+'ice', 'venom'][el] : w.brew && this.echoN % w.brew === 0 ? 'flaskv' : this.cls === 'nigromante'
+>>>>
+
+#### Uno de cada tres frascos envenena: efecto
+<<<<
+: el === 6 ? { poison: 4 } : undefined; if (w.elem)
+====
+: el === 6 ? { poison: 4 } : w.brew && this.echoN % w.brew === 0 ? { poison: 4 } : undefined; if (w.elem)
+>>>>
+
+#### Defensa quebrada (Corrosión) y mejora Punto débil
+<<<<
+if (e.mark > 2) k += .12 * p.cp('c_pres');
+====
+if (e.mark > 2) k += .12 * p.cp('c_pres'); if (e.brk > g.time) k += e.boss ? .08 : .15; if (e.dots.poison || e.dots.burn) k += .07 * p.cp('q_vapor');
+>>>>
+
+#### Quebrar la defensa
+<<<<
+if (o.curse) e.curse = Math.max(e.curse || 0, o.curse);
+====
+if (o.curse) e.curse = Math.max(e.curse || 0, o.curse); if (o.brk) { if (!(e.brk > g.time)) g.text(e.x, e.y - e.h - 6, 'Quebrado', '#ffd75a', 1.1); e.brk = Math.max(e.brk || 0, g.time + o.brk); }
+>>>>
+
+#### Mejora Mezcla estable
+<<<<
+g.player.mp + 4 * g.player.cp('e_resi'));
+====
+g.player.mp + 4 * g.player.cp('e_resi')); if (g.player.cp('q_mezcla')) g.player.skills.rush(.5 * g.player.cp('q_mezcla'));
+>>>>
+
+#### Mejora Concentrado
+<<<<
+if (k === 'burn') dps *= 1 + .25 * this.g.player.cp('e_brasa');
+====
+if (k === 'burn') dps *= 1 + .25 * this.g.player.cp('e_brasa'); if (k === 'poison') dps *= 1 + .25 * this.g.player.cp('q_conc');
+>>>>
+
+#### Los charcos pueden quebrar la defensa
+<<<<
+st: q.st, slow: q.slow, conf: q.conf, src: q });
+====
+st: q.st, slow: q.slow, conf: q.conf, brk: q.brk, src: q });
+>>>>
+
+#### Colores de los frascos en vuelo
+<<<<
+pend: ['#e8c25a', '#efe6cf', 0]
+====
+pend: ['#e8c25a', '#efe6cf', 0], flask: ['#ffb05a', '#cfe4ee', 0], flaskv: ['#8fe05a', '#cfe4ee', 0], flaskf: ['#ff7a2a', '#cfe4ee', 0]
+>>>>
+
+#### Dibujo de los frascos en vuelo
+<<<<
+break; case 'wave': c.globalAlpha
+====
+break; case 'flask': case 'flaskv': case 'flaskf': c.rotate(q.age * 11); c.fillStyle = '#1a1018'; c.fillRect(-5, -5, 10, 11); c.fillRect(-3, -8, 6, 4); c.fillStyle = S[1]; c.fillRect(-4, -4, 8, 9); c.fillRect(-2, -7, 4, 3); c.fillStyle = S[0]; c.fillRect(-3, -1, 6, 5); c.fillStyle = '#fff'; c.fillRect(-3, -3, 2, 2); break; case 'wave': c.globalAlpha
+>>>>
+
+#### Está desbloqueado desde el principio, también en partidas ya empezadas
+<<<<
+fresh: () => ({ v: 1, unlocked: ['guerrero'],
+====
+fresh: () => ({ v: 1, unlocked: ['guerrero', 'alquimista'],
+>>>>
+
+<<<<
+if (!CLASSES[o.last] || !o.unlocked.includes(o.last)) o.last = 'guerrero'; return o; },
+====
+if (!o.unlocked.includes('alquimista')) o.unlocked.push('alquimista'); if (!CLASSES[o.last] || !o.unlocked.includes(o.last)) o.last = 'guerrero'; return o; },
+>>>>
+
+#### No cuenta para los logros de reclutar personajes
+<<<<
+m.stats.classes = m.unlocked.length;
+====
+m.stats.classes = m.unlocked.filter(k => !CLASSES[k].libre).length;
+>>>>
+
+#### Los logros de personajes hablan de los que se reclutan jugando
+<<<<
+'Desbloquea 6 personajes'
+====
+'Recluta a 6 personajes'
+>>>>
+
+<<<<
+'Desbloquea los 11 personajes'
+====
+'Recluta a 11 personajes'
+>>>>
+
+#### Manual: fuego
+<<<<
+ev('cataclismo', 0), ev('explosiva', 1)])
+====
+ev('cataclismo', 0), ev('explosiva', 1), sk('igneo')])
+>>>>
+
+#### Manual: veneno
+<<<<
+ev('humo', 0), ev('maldicion', 0)])
+====
+ev('humo', 0), ev('maldicion', 0), sk('acido'), ev('reaccion', 0), 'uno de cada tres ' + G('frascos') + ' (Alquimista)'])
+>>>>
+
+#### Manual: combinaciones
+<<<<
+Alternar elementos aumenta además su daño.');
+====
+Alternar elementos aumenta además su daño.') + P(G('Alquimista') + ': Ácido y luego Frasco ígneo dan Detonación tóxica, y Gran reacción hace estallar todo lo que siga envenenado o en llamas.');
+>>>>
+
+#### El Alquimista no existe en la versión de navegador: las salas no se mezclan
+<<<<
+const NETV = 3;
+====
+const NETV = 'movil-1';
+>>>>
+
+<<<<
+El anfitrión tiene otra versión del juego. Abrid los dos el mismo archivo.
+====
+El anfitrión tiene otra versión del juego. Actualizad los dos la aplicación.
+>>>>
