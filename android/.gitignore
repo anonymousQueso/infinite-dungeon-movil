@@ -1,0 +1,11 @@
+.gradle/
+.idea/
+build/
+app/build/
+local.properties
+*.iml
+
+# Claves de firma: no subirlas nunca a un repositorio
+*.jks
+*.keystore
+keystore.properties
